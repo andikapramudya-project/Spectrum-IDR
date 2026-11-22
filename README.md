@@ -1,24 +1,65 @@
-# Spectrum-IDR
+<h1 align="center">IDR Audio Spectrum</h1>
 
-Aplikasi spektrum audio berbasis React, TypeScript, dan Vite.
+<p align="center">Visualisasi spektrum audio real-time dengan nuansa kurs USD/IDR.</p>
+
+<p align="center">
+  <img alt="React" src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=white" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript&logoColor=white" />
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-6-646cff?style=flat-square&logo=vite&logoColor=white" />
+  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind-3-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white" />
+  <img alt="Status" src="https://img.shields.io/badge/status-eksperimental-d97706?style=flat-square" />
+</p>
+
+<p align="center">
+  <a href="#fitur">Fitur</a> ·
+  <a href="#menjalankan">Menjalankan</a> ·
+  <a href="#batasan-saat-ini">Batasan</a>
+</p>
+
+---
+
+## Ringkasan
+
+Spectrum-IDR memutar berkas audio dan menampilkan spektrumnya secara real-time dengan Web Audio API. Di sampingnya ada kartu kurs USD/IDR sebagai konsep visual. Proyek ini bersifat eksperimen antarmuka.
+
+## Fitur
+
+- **Unggah audio** MP3, WAV, FLAC, OGG, AAC, dan M4A, dengan validasi format.
+- **Lima mode visualisasi:** `BASS`, `MID`, `FULL`, `WAVE`, dan `MAKS` (puncak maksimum).
+- **Analisis real-time** memakai `AnalyserNode` (FFT 2048, smoothing 0,82).
+- **Pemutar audio** terintegrasi.
+- **Kartu kurs USD/IDR** pada antarmuka.
+- **Tampilan responsif** dengan tema gelap bernuansa neon.
 
 ## Menjalankan
 
+Memerlukan Node.js dan npm.
+
 ```sh
 npm ci
-npm run dev
-npm run build
-npm run preview
+npm run dev       # server pengembangan di 127.0.0.1 (alamat tampil di terminal)
+npm run build     # type-check dan build ke dist/
+npm run preview   # pratinjau hasil build
 ```
 
-Deploy hasil `dist/`. Placeholder integrasi server tidak disertakan. Bila memakai GitHub Pages pada subpath nama repositori, atur `base` saat build; konfigurasi Vite sudah memakai path relatif agar aset hasil build portabel.
+Hasil build ada di `dist/`. Bila dipublikasikan pada GitHub Pages di subpath nama repositori, atur `base` saat build; konfigurasi Vite sudah memakai path relatif agar aset hasil build portabel.
 
-## Rilis dan repositori
+## Struktur
 
-Tidak ditemukan rilis jadi yang sesuai dalam sumber terpilih. Paket ini berisi sumber; hasil build baru dapat dibuat sesuai lingkungan dan konfigurasi masing-masing.
+```text
+src/
+  App.tsx                    Susunan halaman
+  components/                AudioUploader, AudioPlayer, ModeSelector,
+                             SpectrumVisualizer, ExchangeRateCard
+  hooks/useAudioAnalyzer.ts  Analisis audio real-time
+  lib/exchangeRate.ts        Sumber data kurs
+```
 
-Gunakan folder ini sebagai root repositori baru. Kredensial, riwayat Git lama, data pribadi, cache, rancangan agent, dan draft tidak disertakan. Metadata yang masih bertanda `REPLACE_WITH_...` perlu diisi sesuai hosting tujuan.
+## Batasan saat ini
 
-## Pemeriksaan paket sumber — 22 November 2026
+- **Kurs masih data contoh.** `exchangeRate.ts` mengembalikan nilai tetap (placeholder) dan menandainya sebagai data sementara; belum terhubung ke API kurs.
+- **Tautan YouTube hanya divalidasi**, belum dapat diputar. Mengambil audio dari YouTube memerlukan backend proxy yang tidak disertakan.
 
-Build TypeScript/Vite lulus.
+## Status validasi
+
+Build TypeScript/Vite lulus (22 November 2026). Belum ada suite pengujian otomatis.
