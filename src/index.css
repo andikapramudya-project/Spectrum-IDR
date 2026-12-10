@@ -222,17 +222,19 @@ output {
 
 .meta {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 2px 0;
+  flex-wrap: nowrap;
   margin: 10px 0 16px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: clamp(8px, 2.65vw, 12.5px);
   line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .meta .dot {
-  margin: 0 5px;
+  margin: 0 0.35em;
 }
 
 .link-btn {
@@ -240,7 +242,7 @@ output {
   border: 0;
   background: none;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -440,16 +442,6 @@ output {
   border: 5px solid transparent;
   border-top-color: #9aa0a6;
   border-bottom: 0;
-}
-
-.reset-link {
-  display: block;
-  margin: -2px auto 10px;
-  padding: 4px 8px;
-  color: var(--accent);
-  font-size: 12px;
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 .analysis-btn {
@@ -807,8 +799,7 @@ input[type="range"]::-moz-range-thumb {
     font-size: 24px;
   }
 
-  .meta,
-  .link-btn {
+  .meta {
     font-size: 13.5px;
   }
 

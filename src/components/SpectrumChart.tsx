@@ -1,6 +1,7 @@
 import { RefObject, useEffect, useRef, useState } from "react";
 import { VisualizerMode } from "../hooks/useAudioAnalyzer";
-import { computeEnergy } from "../lib/audioEnergy";
+import { computeEnergy, dominantFrequency } from "../lib/audioEnergy";
+import { surgeFromEnergy } from "../lib/exchangeRate";
 
 type SpectrumChartProps = {
   analyserRef: RefObject<AnalyserNode | null>;
@@ -9,7 +10,7 @@ type SpectrumChartProps = {
   invert: boolean;
   liveValue: string;
   liveCaption: string;
-  onEnergyChange: (energy: number) => void;
+  onMetrics: (metrics: { dominantHz: number; surge: number }) => void;
 };
 
 const LINE = "#81c995";
@@ -58,13 +59,13 @@ export default function SpectrumChart({
   invert,
   liveValue,
   liveCaption,
-  onEnergyChange,
+  onMetrics,
 }: SpectrumChartProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [top, setTop] = useState(100);
   const [sampleRate, setSampleRate] = useState(44100);
-  const onEnergyRef = useRef(onEnergyChange);
-  onEnergyRef.current = onEnergyChange;
+  const onMetricsRef = useRef(onMetrics);
+  onMetricsRef.current = onMetrics;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -77,6 +78,8 @@ export default function SpectrumChart({
     let smoothTop = 100;
     let lastHud = 0;
     let energy = 0;
+    let slowEnergy = 0;
+    let lastFrame = 0;
     let peaks: Float32Array | null = null;
     let freq: Uint8Array<ArrayBuffer> | null = null;
     let wave: Uint8Array<ArrayBuffer> | null = null;
@@ -180,6 +183,11 @@ export default function SpectrumChart({
       // Energi lagu (bass diutamakan): naik cepat saat kick, turun perlahan.
       const target = computeEnergy(freq, nyquist);
       energy += (target - energy) * (target > energy ? 0.4 : 0.05);
+      // Rata-rata jangka panjang (± 8 detik) sebagai pembanding "bobot" lagu.
+      const dt = lastFrame ? Math.min(0.2, (now - lastFrame) / 1000) : 0;
+      lastFrame = now;
+      slowEnergy += (energy - slowEnergy) * (1 - Math.exp(-dt / 8));
+      const dominant = dominantFrequency(freq, nyquist);
 
       ctx.clearRect(0, 0, width, height);
       drawGrid();
@@ -247,7 +255,7 @@ export default function SpectrumChart({
         lastHud = now;
         setTop(Math.round(smoothTop));
         setSampleRate(rate);
-        onEnergyRef.current(energy);
+        onMetricsRef.current({ dominantHz: dominant, surge: surgeFromEnergy(energy, slowEnergy) });
       }
     };
 

@@ -4,23 +4,32 @@ import PlaybackBar from "./components/PlaybackBar";
 import SourceDrawer, { Status } from "./components/SourceDrawer";
 import SpectrumChart from "./components/SpectrumChart";
 import { VisualizerMode, useAudioAnalyzer } from "./hooks/useAudioAnalyzer";
-import { DEFAULT_USD_IDR, formatIdr, loadBaseRate, parseAmount, parseRate, rateFromEnergy, saveBaseRate } from "./lib/exchangeRate";
+import { DEFAULT_USD_IDR, clearLegacyStoredRate, formatIdr, loadBaseRate, parseAmount, parseRate, rateFromAudio } from "./lib/exchangeRate";
 
 const MODES: VisualizerMode[] = ["BASS", "MID", "FULL", "WAVE", "MAKS"];
 const SITE_URL = "https://andikapramudya-project.github.io/Spectrum-IDR/";
 const FOLLOW_URL = "https://github.com/andikapramudya-project";
 const DETAIL_URL = "https://www.google.com/finance/quote/USD-IDR";
 
-const dateFormatter = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" });
-const timeFormatter = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+const ZONE_LABELS: Record<string, string> = {
+  "Asia/Jakarta": "WIB",
+  "Asia/Pontianak": "WIB",
+  "Asia/Makassar": "WITA",
+  "Asia/Jayapura": "WIT",
+};
 
-function useClock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-  return now;
+/** Tanggal dan jam saat website dibuka, dalam zona waktu pengunjung (mis. "10 Des, 20.41 WITA"). */
+function formatOpenedAt(date: Date) {
+  const day = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" }).format(date);
+  const time = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(date);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const label =
+    ZONE_LABELS[zone] ??
+    new Intl.DateTimeFormat("id-ID", { timeZoneName: "short" })
+      .formatToParts(date)
+      .find((part) => part.type === "timeZoneName")?.value ??
+    "UTC";
+  return `${day}, ${time} ${label}`;
 }
 
 export default function App() {
@@ -36,7 +45,8 @@ export default function App() {
   const [mode, setMode] = useState<VisualizerMode>("FULL");
   const [invert, setInvert] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [energy, setEnergy] = useState(0);
+  const [metrics, setMetrics] = useState({ dominantHz: 0, surge: 0 });
+  const [openedAt] = useState(() => formatOpenedAt(new Date()));
   const [amount, setAmount] = useState("1");
   const [baseRate, setBaseRate] = useState(loadBaseRate);
   const [idrDraft, setIdrDraft] = useState<string | null>(null);
@@ -47,10 +57,13 @@ export default function App() {
     text: "Pilih file audio untuk memulai visualisasi.",
   });
 
-  const now = useClock();
-  const rate = isPlaying ? rateFromEnergy(baseRate, energy) : baseRate;
+  const rate = isPlaying ? rateFromAudio(baseRate, metrics.dominantHz, metrics.surge) : baseRate;
   const rateText = formatIdr(rate);
   const converted = useMemo(() => formatIdr(parseAmount(amount) * rate), [amount, rate]);
+
+  useEffect(() => {
+    clearLegacyStoredRate();
+  }, []);
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = volume;
@@ -104,23 +117,13 @@ export default function App() {
     else audio.pause();
   };
 
-  const updateBaseRate = (value: number) => {
-    setBaseRate(value);
-    saveBaseRate(value);
-  };
-
   const handleIdrChange = (text: string) => {
     const cleaned = text.replace(/[^0-9.,]/g, "");
     setIdrDraft(cleaned);
     const typed = parseRate(cleaned);
     const usd = parseAmount(amount);
     // Nilai yang diketik adalah hasil untuk jumlah USD saat ini, jadi kurs dasar = nilai / jumlah USD.
-    if (typed !== null && usd > 0) updateBaseRate(typed / usd);
-  };
-
-  const resetRate = () => {
-    updateBaseRate(DEFAULT_USD_IDR);
-    setIdrDraft(null);
+    if (typed !== null && usd > 0) setBaseRate(typed / usd);
   };
 
   const share = async () => {
@@ -164,7 +167,7 @@ export default function App() {
         </h1>
 
         <p className="meta">
-          {dateFormatter.format(now)}, {timeFormatter.format(now)} UTC<span className="dot">·</span>Dari Morningstar
+          {openedAt}<span className="dot">·</span>Dari Morningstar
           <span className="dot">·</span>
           <button type="button" className="link-btn" onClick={() => setShowDisclaimer((v) => !v)} aria-expanded={showDisclaimer}>
             Pernyataan penyangkalan
@@ -174,7 +177,7 @@ export default function App() {
           <p className="disclaimer">
             Tampilan ini hanya demo visual. Kurs dasar default 1 USD = {formatIdr(DEFAULT_USD_IDR)} IDR (10 Des 2026) diisi
             manual, bukan data pasar langsung. Ketik angka di kolom Rupiah (atau buka dengan ?rate=18400,25) untuk
-            menyesuaikannya dengan kondisi terkini. Saat audio diputar, angkanya naik mengikuti energi lagu, terutama bass,
+            menyesuaikannya dengan kondisi terkini; kurs kembali ke default saat halaman dibuka ulang. Saat audio diputar, angkanya naik mengikuti energi lagu, terutama bass,
             sebagai efek visual.
           </p>
         )}
@@ -201,7 +204,7 @@ export default function App() {
           invert={invert}
           liveValue={rateText}
           liveCaption={title || "Rupiah Indonesia"}
-          onEnergyChange={setEnergy}
+          onMetrics={setMetrics}
         />
 
         <div className="converter">
@@ -230,12 +233,6 @@ export default function App() {
             <div className="conv-select">Rupiah Indonesia</div>
           </div>
         </div>
-
-        {baseRate !== DEFAULT_USD_IDR && (
-          <button type="button" className="reset-link" onClick={resetRate}>
-            Kurs disesuaikan · Atur ulang ke {formatIdr(DEFAULT_USD_IDR)}
-          </button>
-        )}
 
         <a className="analysis-btn" href={DETAIL_URL} target="_blank" rel="noopener noreferrer">
           Analisis USD/IDR <ChevronRight size={22} aria-hidden="true" />
@@ -274,7 +271,7 @@ export default function App() {
         onPlay={() => setIsPlaying(true)}
         onPause={() => {
           setIsPlaying(false);
-          setEnergy(0);
+          setMetrics({ dominantHz: 0, surge: 0 });
         }}
         onEnded={() => setIsPlaying(false)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}

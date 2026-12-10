@@ -1,20 +1,33 @@
 /** Kurs default 1 USD dalam Rupiah (10 Desember 2026). */
 export const DEFAULT_USD_IDR = 18395.15;
 
-/** Kenaikan maksimum sebagai rasio kurs dasar saat energi lagu penuh (≈ +6.000 dari 18.395). */
+/** Kenaikan maksimum sebagai rasio kurs dasar saat bagian lagu sangat penuh bass (≈ +6.000 dari 18.395). */
 export const MAX_SWING_RATIO = 0.33;
 
-const STORAGE_KEY = "spectrum-idr:base-rate";
+/** Pengaruh frekuensi dominan: kurs bergerak kecil mengikuti nada, seperti versi awal. */
+const DOMINANT_COEFFICIENT = 0.5;
+const DOMINANT_CAP_HZ = 3000;
 
 /**
- * Efek visual: kurs naik dari kurs dasar mengikuti energi lagu (0..1),
- * terutama bass. Lagu tenang naik sedikit, lagu bass tinggi atau remix naik jauh.
+ * Seberapa "penuh" bagian lagu saat ini (0..1) dari energi (0..1) dan rata-rata
+ * energi jangka panjang. Lagu datar (energi rendah) menghasilkan 0; reff dan
+ * bagian penuh bass menghasilkan mendekati 1. Bagian yang lebih penuh daripada
+ * rata-rata lagunya (mis. masuk reff) diberi dorongan tambahan.
  */
-export function rateFromEnergy(baseRate: number, energy: number) {
-  if (!Number.isFinite(energy) || energy <= 0) {
-    return baseRate;
-  }
-  return baseRate * (1 + Math.min(1, energy) * MAX_SWING_RATIO);
+export function surgeFromEnergy(energy: number, slowEnergy: number) {
+  const full = Math.min(1, Math.max(0, (energy - 0.3) / 0.4));
+  const lift = Math.min(1, Math.max(0, (energy - slowEnergy) * 4));
+  return Math.min(1, Math.pow(full, 1.3) + 0.25 * lift * full);
+}
+
+/**
+ * Efek visual kurs: kurs dasar + pergerakan kecil mengikuti frekuensi dominan
+ * + lonjakan besar saat bagian lagu penuh bass (surge 0..1).
+ */
+export function rateFromAudio(baseRate: number, dominantHz: number, surge: number) {
+  const small = Math.min(Math.max(dominantHz, 0), DOMINANT_CAP_HZ) * DOMINANT_COEFFICIENT;
+  const big = baseRate * MAX_SWING_RATIO * Math.min(Math.max(surge, 0), 1);
+  return baseRate + small + big;
 }
 
 /**
@@ -40,23 +53,21 @@ export function parseRate(text: string | null | undefined) {
   return Number.isFinite(value) && value >= 1 && value <= 1_000_000 ? value : null;
 }
 
-/** Kurs dasar awal: parameter URL ?rate= lebih diutamakan, lalu localStorage, lalu default. */
+/** Kurs dasar saat website dibuka: parameter URL ?rate= jika ada, selain itu kurs default. */
 export function loadBaseRate() {
   try {
     const fromUrl = parseRate(new URLSearchParams(window.location.search).get("rate"));
     if (fromUrl !== null) return fromUrl;
-    const fromStorage = parseRate(window.localStorage.getItem(STORAGE_KEY));
-    if (fromStorage !== null) return fromStorage;
   } catch {
-    /* penyimpanan tidak tersedia (mode privat, dll.) */
+    /* abaikan */
   }
   return DEFAULT_USD_IDR;
 }
 
-export function saveBaseRate(value: number) {
+/** Hapus kurs tersimpan dari versi sebelumnya agar selalu mulai dari default. */
+export function clearLegacyStoredRate() {
   try {
-    if (value === DEFAULT_USD_IDR) window.localStorage.removeItem(STORAGE_KEY);
-    else window.localStorage.setItem(STORAGE_KEY, String(value));
+    window.localStorage.removeItem("spectrum-idr:base-rate");
   } catch {
     /* abaikan */
   }
@@ -71,6 +82,7 @@ export function formatIdr(value: number) {
   return idrFormatter.format(value);
 }
 
+/** Membaca jumlah USD format Indonesia ("1.250,5"); 0 jika tidak valid. */
 export function parseAmount(value: string) {
   const normalized = value.replace(/\./g, "").replace(",", ".");
   const parsed = Number(normalized);

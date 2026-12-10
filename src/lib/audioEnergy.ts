@@ -21,3 +21,16 @@ export function computeEnergy(freq: Uint8Array, nyquist: number) {
   const lowEnd = Math.pow(0.5 * sub + 0.5 * bass, 1.3);
   return Math.min(1, 0.7 * lowEnd + 0.3 * mid);
 }
+
+/** Frekuensi dominan (Hz) dari spektrum; 0 jika hampir hening. Mengabaikan DC. */
+export function dominantFrequency(freq: Uint8Array, nyquist: number) {
+  let maxIndex = 0;
+  let maxValue = 0;
+  for (let i = 2; i < freq.length; i += 1) {
+    if (freq[i] > maxValue) {
+      maxValue = freq[i];
+      maxIndex = i;
+    }
+  }
+  return maxValue > 4 ? (maxIndex / freq.length) * nyquist : 0;
+}
