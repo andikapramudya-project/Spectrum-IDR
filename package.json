@@ -1,6 +1,7 @@
 {
   "name": "idr-audio-spectrum",
   "version": "0.1.0",
+  "homepage": "https://andikapramudya-project.github.io/Spectrum-IDR/",
   "private": true,
   "type": "module",
   "scripts": {
