@@ -1,156 +1,263 @@
-import { useEffect, useRef, useState } from "react";
-import { Activity, AudioLines, BadgeDollarSign, Sparkles } from "lucide-react";
-import AudioPlayer from "./components/AudioPlayer";
-import AudioUploader from "./components/AudioUploader";
-import ExchangeRateCard from "./components/ExchangeRateCard";
-import ModeSelector from "./components/ModeSelector";
-import SpectrumVisualizer from "./components/SpectrumVisualizer";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, Share2 } from "lucide-react";
+import PlaybackBar from "./components/PlaybackBar";
+import SourceDrawer, { Status } from "./components/SourceDrawer";
+import SpectrumChart from "./components/SpectrumChart";
 import { VisualizerMode, useAudioAnalyzer } from "./hooks/useAudioAnalyzer";
+import { DEFAULT_USD_IDR, formatIdr, parseAmount, rateFromFrequency } from "./lib/exchangeRate";
 
-type LoadedAudio = {
-  url: string;
-  name: string;
-};
+const MODES: VisualizerMode[] = ["BASS", "MID", "FULL", "WAVE", "MAKS"];
+const REPO_URL = "https://github.com/andikapramudya-project/Spectrum-IDR";
+const DETAIL_URL = "https://www.google.com/finance/quote/USD-IDR";
+
+const dateFormatter = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" });
+const timeFormatter = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+
+function useClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
 
 export default function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [audio, setAudio] = useState<LoadedAudio | null>(null);
-  const [mode, setMode] = useState<VisualizerMode>("FULL");
-  const [notice, setNotice] = useState("Pilih file audio atau masukkan link YouTube untuk memulai.");
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const { analyserRef, initialize } = useAudioAnalyzer(audioRef);
 
-  const analyzer = useAudioAnalyzer(audioRef, audio?.url ?? null);
+  const [src, setSrc] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(0.8);
+  const [mode, setMode] = useState<VisualizerMode>("FULL");
+  const [invert, setInvert] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [dominantHz, setDominantHz] = useState(0);
+  const [amount, setAmount] = useState("1");
+  const [showDisclaimer, setShowDisclaimer] = useState(false);
+  const [toast, setToast] = useState("");
+  const [status, setStatus] = useState<Status>({
+    type: "info",
+    text: "Pilih file audio untuk memulai visualisasi.",
+  });
+
+  const now = useClock();
+  const rate = isPlaying ? rateFromFrequency(dominantHz) : DEFAULT_USD_IDR;
+  const rateText = formatIdr(rate);
+  const converted = useMemo(() => formatIdr(parseAmount(amount) * rate), [amount, rate]);
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = volume;
+  }, [volume]);
 
   useEffect(() => {
     return () => {
-      if (audio?.url) {
-        URL.revokeObjectURL(audio.url);
-      }
+      if (src) URL.revokeObjectURL(src);
     };
-  }, [audio?.url]);
+  }, [src]);
 
-  const handleAudioReady = (file: File) => {
-    setIsLoading(true);
-    setError("");
-    setNotice("");
+  useEffect(() => {
+    if (!toast) return undefined;
+    const id = window.setTimeout(() => setToast(""), 2200);
+    return () => window.clearTimeout(id);
+  }, [toast]);
 
-    const nextUrl = URL.createObjectURL(file);
-    setAudio((previous) => {
-      if (previous?.url) {
-        URL.revokeObjectURL(previous.url);
+  const play = useCallback(async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    try {
+      await initialize();
+      await audio.play();
+    } catch {
+      setStatus({ type: "error", text: "Audio gagal diputar. Ketuk tombol putar sekali lagi atau pilih file lain." });
+    }
+  }, [initialize]);
+
+  const handleFile = (file: File) => {
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    setTitle(file.name.replace(/\.[^.]+$/, ""));
+    setCurrentTime(0);
+    setDuration(0);
+    setStatus({ type: "ok", text: `File dimuat: ${file.name}` });
+    setDrawerOpen(false);
+    const audio = audioRef.current;
+    if (audio) {
+      audio.src = url;
+      void play();
+    }
+  };
+
+  const togglePlay = () => {
+    const audio = audioRef.current;
+    if (!src || !audio) {
+      setDrawerOpen(true);
+      return;
+    }
+    if (audio.paused) void play();
+    else audio.pause();
+  };
+
+  const share = async () => {
+    const data = { title: "Spectrum-IDR", text: "Visualisasi spektrum audio bergaya kurs USD/IDR", url: window.location.href };
+    try {
+      if (navigator.share) {
+        await navigator.share(data);
+      } else {
+        await navigator.clipboard.writeText(data.url);
+        setToast("Tautan disalin");
       }
-      return { url: nextUrl, name: file.name };
-    });
-
-    window.setTimeout(() => setIsLoading(false), 280);
+    } catch {
+      /* dibatalkan pengguna */
+    }
   };
 
-  const handleYoutubeValidated = (url: string) => {
-    setError("");
-    setNotice(`Link YouTube valid: ${url}. Integrasi audio langsung membutuhkan backend proxy.`);
-  };
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
   return (
-    <main className="relative min-h-screen overflow-hidden px-4 py-6 text-slate-100 sm:px-6 lg:px-8">
-      <div className="absolute inset-0 subtle-grid opacity-35" aria-hidden="true" />
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-300/70 to-transparent" />
+    <main className="shell">
+      <section className="card rate-card">
+        <div className="card-actions">
+          <button type="button" className="icon-btn" onClick={share} aria-label="Bagikan">
+            <Share2 size={20} />
+          </button>
+          <a className="pill-btn" href={REPO_URL} target="_blank" rel="noopener noreferrer">
+            Ikuti
+          </a>
+        </div>
 
-      <section className="relative mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-7xl flex-col justify-center gap-6">
-        <div className="animate-fade-up">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-100 shadow-neon">
-            <Sparkles size={16} aria-hidden="true" />
-            Experimental exchange-aware audio lab
-          </div>
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-            <div>
-              <h1 className="text-4xl font-semibold tracking-normal text-white sm:text-5xl lg:text-6xl">
-                IDR Audio Spectrum
-              </h1>
-              <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-                Visualisasi audio real-time dengan nuansa kurs USD/IDR
+        <div className="card-grid">
+          <div className="card-left">
+            <p className="subtitle">1 Dolar Amerika Serikat sama dengan</p>
+            <h1 className="big-value">
+              <span className="big-number">{rateText}</span> Rupiah Indonesia
+            </h1>
+            <p className="meta">
+              <span>{dateFormatter.format(now)}</span>
+              <span className="dot">·</span>
+              <span>{timeFormatter.format(now)}</span>
+              <span className="dot">·</span>
+              <span>Kurs default</span>
+              <span className="dot">·</span>
+              <button type="button" className="link-btn" onClick={() => setShowDisclaimer((v) => !v)} aria-expanded={showDisclaimer}>
+                Penafian
+              </button>
+            </p>
+            {showDisclaimer && (
+              <p className="disclaimer">
+                Kurs default 1 USD = {formatIdr(DEFAULT_USD_IDR)} IDR (10 Des 2026). Saat audio diputar, angka bergerak
+                mengikuti frekuensi dominan sebagai efek visual, bukan kurs pasar.
               </p>
-            </div>
-            <div className="grid grid-cols-2 gap-3 text-sm text-slate-300 sm:w-[25rem]">
-              <div className="glass-panel rounded-2xl px-4 py-3">
-                <div className="flex items-center gap-2 text-cyan-200">
-                  <Activity size={17} aria-hidden="true" />
-                  Dominan
-                </div>
-                <div className="mt-2 text-2xl font-semibold text-white">
-                  {Math.round(analyzer.dominantFrequency).toLocaleString("id-ID")} Hz
+            )}
+
+            <div className="converter">
+              <div className="conv-row">
+                <input
+                  className="conv-num"
+                  type="text"
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value.replace(/[^0-9.,]/g, ""))}
+                  aria-label="Jumlah Dolar Amerika Serikat"
+                />
+                <div className="conv-select">
+                  <span>Dollar Amerika Serikat</span>
+                  <ChevronDown size={16} aria-hidden="true" />
                 </div>
               </div>
-              <div className="glass-panel rounded-2xl px-4 py-3">
-                <div className="flex items-center gap-2 text-emerald-200">
-                  <BadgeDollarSign size={17} aria-hidden="true" />
-                  Kurs dummy
+              <div className="conv-row">
+                <output className="conv-num" aria-label="Hasil dalam Rupiah">
+                  {converted}
+                </output>
+                <div className="conv-select">
+                  <span>Rupiah Indonesia</span>
+                  <ChevronDown size={16} aria-hidden="true" />
                 </div>
-                <div className="mt-2 text-2xl font-semibold text-white">16.250</div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div className="grid animate-fade-up gap-5 [animation-delay:140ms] lg:grid-cols-[minmax(0,1.65fr)_minmax(21rem,0.85fr)]">
-          <section className="glass-panel rounded-[2rem] p-4 shadow-neon sm:p-5 lg:p-6">
-            <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
-                <div className="grid size-11 place-items-center rounded-2xl bg-cyan-300/12 text-cyan-200 ring-1 ring-cyan-300/25">
-                  <AudioLines size={23} aria-hidden="true" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-semibold text-white">Sumber Audio</h2>
-                  <p className="text-sm text-slate-400">MP3, WAV, FLAC, OGG, AAC</p>
-                </div>
-              </div>
-              <ModeSelector activeMode={mode} onChange={setMode} />
+          <div className="card-right">
+            <div className="tabs" role="tablist" aria-label="Mode visualisasi">
+              {MODES.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === item}
+                  className={`tab${mode === item ? " is-active" : ""}`}
+                  onClick={() => setMode(item)}
+                >
+                  {item}
+                </button>
+              ))}
             </div>
 
-            <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.2fr)]">
-              <AudioUploader
-                isLoading={isLoading}
-                notice={notice}
-                error={error}
-                onAudioReady={handleAudioReady}
-                onError={setError}
-                onYoutubeValidated={handleYoutubeValidated}
-              />
-              <div className="flex min-h-[29rem] flex-col gap-4">
-                <SpectrumVisualizer
-                  analyserRef={analyzer.analyserRef}
-                  dominantFrequency={analyzer.dominantFrequency}
-                  mode={mode}
-                  isReady={Boolean(audio)}
-                />
-                <AudioPlayer
-                  ref={audioRef}
-                  source={audio?.url ?? ""}
-                  fileName={audio?.name ?? ""}
-                  isLoading={isLoading}
-                  externalError={error}
-                  onBeforePlay={analyzer.initialize}
-                />
-              </div>
-            </div>
-          </section>
-
-          <aside className="grid gap-5">
-            <ExchangeRateCard />
-            <section className="glass-panel rounded-[1.75rem] p-5 shadow-violet">
-              <h2 className="text-lg font-semibold text-white">Signal Notes</h2>
-              <div className="mt-4 grid gap-3 text-sm text-slate-300">
-                <div className="rounded-2xl border border-cyan-300/15 bg-white/[0.04] p-4">
-                  Mode <span className="font-semibold text-cyan-200">{mode}</span> mengubah range analisis canvas secara langsung.
-                </div>
-                <div className="rounded-2xl border border-emerald-300/15 bg-white/[0.04] p-4">
-                  AudioContext dibuat saat playback dimulai dan dibersihkan saat komponen dilepas.
-                </div>
-              </div>
-            </section>
-          </aside>
+            <SpectrumChart
+              analyserRef={analyserRef}
+              mode={mode}
+              isPlaying={isPlaying}
+              invert={invert}
+              liveValue={rateText}
+              liveCaption={title || "Rupiah Indonesia"}
+              onDominantChange={setDominantHz}
+            />
+          </div>
         </div>
+
+        <a className="detail-link" href={DETAIL_URL} target="_blank" rel="noopener noreferrer">
+          Selengkapnya tentang USD/IDR <ChevronRight size={18} aria-hidden="true" />
+        </a>
       </section>
+
+      <PlaybackBar
+        isPlaying={isPlaying}
+        hasAudio={Boolean(src)}
+        currentTime={currentTime}
+        duration={duration}
+        volume={volume}
+        onMenu={() => setDrawerOpen(true)}
+        onToggle={togglePlay}
+        onSeek={(time) => {
+          if (audioRef.current) audioRef.current.currentTime = time;
+          setCurrentTime(time);
+        }}
+        onVolume={setVolume}
+      />
+
+      <SourceDrawer
+        open={drawerOpen}
+        invert={invert}
+        status={status}
+        onClose={closeDrawer}
+        onInvertChange={setInvert}
+        onFile={handleFile}
+        onStatus={setStatus}
+      />
+
+      <audio
+        ref={audioRef}
+        preload="metadata"
+        playsInline
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => {
+          setIsPlaying(false);
+          setDominantHz(0);
+        }}
+        onEnded={() => setIsPlaying(false)}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+        onError={() => src && setStatus({ type: "error", text: "Audio gagal dibaca. Pastikan file tidak rusak." })}
+      />
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
     </main>
   );
 }
