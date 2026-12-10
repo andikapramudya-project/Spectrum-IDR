@@ -11,8 +11,13 @@
 </p>
 
 <p align="center">
+  <a href="https://andikapramudya-project.github.io/Spectrum-IDR/"><strong>Buka demo langsung</strong></a>
+</p>
+
+<p align="center">
   <a href="#fitur">Fitur</a> ·
   <a href="#menjalankan">Menjalankan</a> ·
+  <a href="#deploy-ke-github-pages">Deploy</a> ·
   <a href="#batasan-saat-ini">Batasan</a>
 </p>
 
@@ -42,7 +47,24 @@ npm run build     # type-check dan build ke dist/
 npm run preview   # pratinjau hasil build
 ```
 
-Hasil build ada di `dist/`. Bila dipublikasikan pada GitHub Pages di subpath nama repositori, atur `base` saat build; konfigurasi Vite sudah memakai path relatif agar aset hasil build portabel.
+Hasil build ada di `dist/`.
+
+## Deploy ke GitHub Pages
+
+Situs: **https://andikapramudya-project.github.io/Spectrum-IDR/**
+
+Deploy berjalan otomatis lewat GitHub Actions (`.github/workflows/deploy.yml`) setiap ada push ke `main`, dan bisa dijalankan manual dari tab **Actions** → *Deploy ke GitHub Pages* → **Run workflow**.
+
+Pengaturan satu kali di repositori:
+
+1. Buka **Settings → Pages**.
+2. Pada **Build and deployment → Source**, pilih **GitHub Actions** (bukan *Deploy from a branch*).
+
+Catatan teknis:
+
+- `vite.config.ts` memakai `base: './'` sehingga aset termuat benar di subpath `/Spectrum-IDR/`.
+- `public/.nojekyll` menonaktifkan pemrosesan Jekyll di GitHub Pages.
+- Hasil build tidak di-commit; `dist/` dibuat ulang oleh workflow.
 
 ## Struktur
 
