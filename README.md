@@ -14,7 +14,6 @@
   <img alt="React" src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Vite" src="https://img.shields.io/badge/Vite-6-646cff?style=flat-square&logo=vite&logoColor=white" />
-  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind-3-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white" />
 </p>
 
 <p align="center">
@@ -29,13 +28,13 @@
 
 ## Tentang
 
-**Spectrum-IDR** memutar berkas audio dari perangkat Anda dan menggambar spektrumnya secara real-time menggunakan Web Audio API, dibungkus dalam tampilan kartu kurs USD/IDR bertema gelap. Kurs default **1 USD = 18.395,15 IDR**; saat audio diputar, angkanya bergerak mengikuti frekuensi dominan sebagai efek visual. Seluruh pemrosesan berjalan di browser, sehingga audio tidak pernah diunggah ke server.
+**Spectrum-IDR** memutar berkas audio dari perangkat Anda dan menggambar spektrumnya secara real-time menggunakan Web Audio API, dibungkus dalam kartu kurs bergaya Google (mode gelap). Kurs default **1 USD = 18.395,15 IDR**; saat audio diputar, angkanya bergerak mengikuti frekuensi dominan sebagai efek visual. Seluruh pemrosesan berjalan di browser, sehingga audio tidak pernah diunggah ke server.
 
 ## Fitur
 
 | Fitur | Keterangan |
 | --- | --- |
-| Kartu kurs USD/IDR | Kurs default 18.395,15, konverter jumlah USD ke Rupiah, tanggal dan jam lokal |
+| Kartu kurs USD/IDR | Gaya Google: kurs default 18.395,15, konverter USD ke Rupiah, tombol Bagikan (membagikan tautan situs; salin tautan jika perangkat tidak mendukung) dan Ikuti (membuka akun GitHub), tombol Analisis USD/IDR |
 | Lima mode visual | `BASS` (0–500 Hz), `MID` (0,5–4,5 kHz), `FULL` (0–20 kHz), `WAVE` (gelombang), `MAKS` (puncak tertahan) |
 | Grafik real-time | Garis hijau dengan sumbu frekuensi dan skala otomatis, FFT 2048 |
 | Menu sumber audio | Unggah atau seret file MP3, WAV, FLAC, OGG, AAC, M4A; opsi balik horizontal |
@@ -46,7 +45,7 @@
 
 - [React 18](https://react.dev/) dan [TypeScript 5](https://www.typescriptlang.org/)
 - [Vite 6](https://vite.dev/) untuk pengembangan dan build
-- [Tailwind CSS 3](https://tailwindcss.com/) untuk gaya
+- CSS biasa tanpa framework, agar bundel tetap ringan (± 3 kB CSS gzip)
 - [Lucide](https://lucide.dev/) untuk ikon
 - Web Audio API bawaan browser
 
@@ -97,7 +96,7 @@ src/
 
 ## Kredit
 
-Tata letak terinspirasi dari [spectrum-idr](https://github.com/schzophree/spectrum-idr) karya schzophree.
+Gaya kartu terinspirasi dari kartu konversi mata uang Google, dan tata letak awal dari [spectrum-idr](https://github.com/schzophree/spectrum-idr) karya schzophree.
 
 ## Peta Jalan
 
