@@ -29,18 +29,18 @@
 
 ## Tentang
 
-**Spectrum-IDR** memutar berkas audio dari perangkat Anda dan menggambar spektrum frekuensinya secara real-time menggunakan Web Audio API. Antarmukanya bertema gelap bernuansa neon dan dilengkapi kartu kurs USD/IDR sebagai elemen visual. Seluruh pemrosesan berjalan di browser, sehingga audio tidak pernah diunggah ke server.
+**Spectrum-IDR** memutar berkas audio dari perangkat Anda dan menggambar spektrumnya secara real-time menggunakan Web Audio API, dibungkus dalam tampilan kartu kurs USD/IDR bertema gelap. Kurs default **1 USD = 18.395,15 IDR**; saat audio diputar, angkanya bergerak mengikuti frekuensi dominan sebagai efek visual. Seluruh pemrosesan berjalan di browser, sehingga audio tidak pernah diunggah ke server.
 
 ## Fitur
 
 | Fitur | Keterangan |
 | --- | --- |
-| Unggah audio | MP3, WAV, FLAC, OGG, AAC, dan M4A, dengan validasi format |
-| Lima mode visual | `BASS`, `MID`, `FULL`, `WAVE`, dan `MAKS` (puncak maksimum) |
-| Analisis real-time | `AnalyserNode` dengan FFT 2048 dan smoothing 0,82 |
-| Pemutar terintegrasi | Kontrol putar, jeda, dan posisi langsung di halaman |
-| Kartu kurs USD/IDR | Ditampilkan berdampingan dengan visualisasi |
-| Responsif | Nyaman di ponsel maupun desktop |
+| Kartu kurs USD/IDR | Kurs default 18.395,15, konverter jumlah USD ke Rupiah, tanggal dan jam lokal |
+| Lima mode visual | `BASS` (0–500 Hz), `MID` (0,5–4,5 kHz), `FULL` (0–20 kHz), `WAVE` (gelombang), `MAKS` (puncak tertahan) |
+| Grafik real-time | Garis hijau dengan sumbu frekuensi dan skala otomatis, FFT 2048 |
+| Menu sumber audio | Unggah atau seret file MP3, WAV, FLAC, OGG, AAC, M4A; opsi balik horizontal |
+| Pemutar | Putar/jeda, geser posisi, dan atur volume |
+| Ramah ponsel | Tata letak 320–1280 px tanpa scroll horizontal, tombol ramah sentuh, audio dimulai dari ketukan pengguna |
 
 ## Teknologi
 
@@ -81,18 +81,23 @@ Pengaturan satu kali: buka **Settings → Pages**, lalu pada **Build and deploym
 .github/workflows/deploy.yml   Build dan deploy ke GitHub Pages
 public/                        Logo, favicon, dan .nojekyll
 src/
-  App.tsx                      Susunan halaman
-  components/                  AudioUploader, AudioPlayer, ModeSelector,
-                               SpectrumVisualizer, ExchangeRateCard
-  hooks/useAudioAnalyzer.ts    Analisis audio real-time
-  lib/exchangeRate.ts          Sumber data kurs
+  App.tsx                      Kartu kurs, konverter, dan susunan halaman
+  components/SpectrumChart.tsx Grafik spektrum (canvas) dan sumbu
+  components/PlaybackBar.tsx   Pemutar audio
+  components/SourceDrawer.tsx  Menu sumber audio dan opsi visual
+  hooks/useAudioAnalyzer.ts    AudioContext dan AnalyserNode
+  lib/exchangeRate.ts          Kurs default dan format Rupiah
 ```
 
 ## Batasan
 
-- **Kurs masih data contoh.** `exchangeRate.ts` mengembalikan nilai tetap yang ditandai sebagai data sementara dan belum terhubung ke API kurs.
-- **Tautan YouTube hanya divalidasi.** Memutar audio dari YouTube membutuhkan backend proxy yang belum tersedia.
+- **Kurs bukan data pasar.** Nilai default diatur di `src/lib/exchangeRate.ts` (`DEFAULT_USD_IDR`); ubah angka itu untuk memperbarui kurs.
+- **Tautan YouTube hanya divalidasi.** Memutar audio dari YouTube membutuhkan server backend yang tidak tersedia di GitHub Pages.
 - Belum ada suite pengujian otomatis.
+
+## Kredit
+
+Tata letak terinspirasi dari [spectrum-idr](https://github.com/schzophree/spectrum-idr) karya schzophree.
 
 ## Peta Jalan
 

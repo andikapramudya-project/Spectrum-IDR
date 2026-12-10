@@ -1,40 +1,28 @@
-export type ExchangeRate = {
-  base: "USD";
-  target: "IDR";
-  value: number;
-  updatedAt: string;
-  isFallback: boolean;
-};
+/** Kurs default 1 USD dalam Rupiah (10 Desember 2026). */
+export const DEFAULT_USD_IDR = 18395.15;
 
-const dummyRate: ExchangeRate = {
-  base: "USD",
-  target: "IDR",
-  value: 16250,
-  updatedAt: new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date()),
-  isFallback: true,
-};
-
-export async function fetchExchangeRate(): Promise<ExchangeRate> {
-  try {
-    await new Promise((resolve) => window.setTimeout(resolve, 450));
-
-    return {
-      ...dummyRate,
-      updatedAt: new Intl.DateTimeFormat("id-ID", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date()),
-    };
-  } catch {
-    return dummyRate;
+/**
+ * Nilai kurs yang ditampilkan saat audio diputar: kurs default yang
+ * "bergerak" mengikuti frekuensi dominan. Saat diam, kembali ke default.
+ */
+export function rateFromFrequency(dominantHz: number) {
+  if (!Number.isFinite(dominantHz) || dominantHz <= 0) {
+    return DEFAULT_USD_IDR;
   }
+  return DEFAULT_USD_IDR + dominantHz * 0.5;
 }
 
+const idrFormatter = new Intl.NumberFormat("id-ID", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 export function formatIdr(value: number) {
-  return new Intl.NumberFormat("id-ID", {
-    maximumFractionDigits: 0,
-  }).format(value);
+  return idrFormatter.format(value);
+}
+
+export function parseAmount(value: string) {
+  const normalized = value.replace(/\./g, "").replace(",", ".");
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : 0;
 }
