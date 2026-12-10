@@ -1,5 +1,6 @@
 import { RefObject, useEffect, useRef, useState } from "react";
 import { VisualizerMode } from "../hooks/useAudioAnalyzer";
+import { computeEnergy } from "../lib/audioEnergy";
 
 type SpectrumChartProps = {
   analyserRef: RefObject<AnalyserNode | null>;
@@ -8,12 +9,12 @@ type SpectrumChartProps = {
   invert: boolean;
   liveValue: string;
   liveCaption: string;
-  onDominantChange: (hz: number) => void;
+  onEnergyChange: (energy: number) => void;
 };
 
 const LINE = "#81c995";
 const GRID = "rgba(255, 255, 255, 0.07)";
-const HUD_INTERVAL_MS = 100;
+const HUD_INTERVAL_MS = 60;
 
 const RANGES: Record<Exclude<VisualizerMode, "WAVE">, [number, number]> = {
   BASS: [0, 500],
@@ -57,13 +58,13 @@ export default function SpectrumChart({
   invert,
   liveValue,
   liveCaption,
-  onDominantChange,
+  onEnergyChange,
 }: SpectrumChartProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [top, setTop] = useState(100);
   const [sampleRate, setSampleRate] = useState(44100);
-  const onDominantRef = useRef(onDominantChange);
-  onDominantRef.current = onDominantChange;
+  const onEnergyRef = useRef(onEnergyChange);
+  onEnergyRef.current = onEnergyChange;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -75,6 +76,7 @@ export default function SpectrumChart({
     let height = 0;
     let smoothTop = 100;
     let lastHud = 0;
+    let energy = 0;
     let peaks: Float32Array | null = null;
     let freq: Uint8Array<ArrayBuffer> | null = null;
     let wave: Uint8Array<ArrayBuffer> | null = null;
@@ -175,16 +177,9 @@ export default function SpectrumChart({
       const rate = analyser.context.sampleRate;
       const nyquist = rate / 2;
 
-      // Frekuensi dominan dari seluruh spektrum (abaikan DC).
-      let maxIndex = 0;
-      let maxValue = 0;
-      for (let i = 2; i < bins; i += 1) {
-        if (freq[i] > maxValue) {
-          maxValue = freq[i];
-          maxIndex = i;
-        }
-      }
-      const dominant = maxValue > 4 ? (maxIndex / bins) * nyquist : 0;
+      // Energi lagu (bass diutamakan): naik cepat saat kick, turun perlahan.
+      const target = computeEnergy(freq, nyquist);
+      energy += (target - energy) * (target > energy ? 0.4 : 0.05);
 
       ctx.clearRect(0, 0, width, height);
       drawGrid();
@@ -252,7 +247,7 @@ export default function SpectrumChart({
         lastHud = now;
         setTop(Math.round(smoothTop));
         setSampleRate(rate);
-        onDominantRef.current(dominant);
+        onEnergyRef.current(energy);
       }
     };
 

@@ -28,13 +28,15 @@
 
 ## Tentang
 
-**Spectrum-IDR** memutar berkas audio dari perangkat Anda dan menggambar spektrumnya secara real-time menggunakan Web Audio API, dibungkus dalam kartu kurs bergaya Google (mode gelap). Kurs default **1 USD = 18.395,15 IDR**; saat audio diputar, angkanya bergerak mengikuti frekuensi dominan sebagai efek visual. Seluruh pemrosesan berjalan di browser, sehingga audio tidak pernah diunggah ke server.
+**Spectrum-IDR** memutar berkas audio dari perangkat Anda dan menggambar spektrumnya secara real-time menggunakan Web Audio API, dibungkus dalam kartu kurs bergaya Google (mode gelap). Kurs default **1 USD = 18.395,15 IDR**; saat audio diputar, angkanya naik mengikuti energi lagu (bass diutamakan) sebagai efek visual. Seluruh pemrosesan berjalan di browser, sehingga audio tidak pernah diunggah ke server.
 
 ## Fitur
 
 | Fitur | Keterangan |
 | --- | --- |
-| Kartu kurs USD/IDR | Gaya Google: kurs default 18.395,15, konverter USD ke Rupiah, tombol Bagikan (membagikan tautan situs; salin tautan jika perangkat tidak mendukung) dan Ikuti (membuka akun GitHub), tombol Analisis USD/IDR |
+| Kartu kurs USD/IDR | Gaya Google: kurs dasar default 18.395,15 yang bisa diatur, konverter USD ke Rupiah, tombol Bagikan (membagikan tautan situs; salin tautan jika perangkat tidak mendukung) dan Ikuti (membuka akun GitHub), tombol Analisis USD/IDR |
+| Kurs dasar bisa diatur | Ketik angka di kolom Rupiah (disimpan di perangkat), atau buka dengan `?rate=18400,25`; tombol "Atur ulang" mengembalikan ke default |
+| Kurs mengikuti lagu | Lagu bass tinggi atau remix menaikkan angka jauh lebih besar (hingga ± 33%) daripada lagu tenang |
 | Lima mode visual | `BASS` (0–500 Hz), `MID` (0,5–4,5 kHz), `FULL` (0–20 kHz), `WAVE` (gelombang), `MAKS` (puncak tertahan) |
 | Grafik real-time | Garis hijau dengan sumbu frekuensi dan skala otomatis, FFT 2048 |
 | Menu sumber audio | Unggah atau seret file MP3, WAV, FLAC, OGG, AAC, M4A; opsi balik horizontal |
@@ -85,12 +87,13 @@ src/
   components/PlaybackBar.tsx   Pemutar audio
   components/SourceDrawer.tsx  Menu sumber audio dan opsi visual
   hooks/useAudioAnalyzer.ts    AudioContext dan AnalyserNode
-  lib/exchangeRate.ts          Kurs default dan format Rupiah
+  lib/exchangeRate.ts          Kurs dasar, penyimpanan, ?rate=, dan format Rupiah
+  lib/audioEnergy.ts           Skor energi lagu (bobot bass)
 ```
 
 ## Batasan
 
-- **Kurs bukan data pasar.** Nilai default diatur di `src/lib/exchangeRate.ts` (`DEFAULT_USD_IDR`); ubah angka itu untuk memperbarui kurs.
+- **Kurs bukan data pasar.** Tidak ada API kurs; teks "Dari Morningstar" hanya meniru tampilan Google. Samakan dengan kondisi terkini dengan mengetik kurs di kolom Rupiah, memakai `?rate=`, atau mengubah `DEFAULT_USD_IDR` di `src/lib/exchangeRate.ts`.
 - **Tautan YouTube hanya divalidasi.** Memutar audio dari YouTube membutuhkan server backend yang tidak tersedia di GitHub Pages.
 - Belum ada suite pengujian otomatis.
 

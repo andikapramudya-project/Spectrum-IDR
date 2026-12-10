@@ -4,7 +4,7 @@ import PlaybackBar from "./components/PlaybackBar";
 import SourceDrawer, { Status } from "./components/SourceDrawer";
 import SpectrumChart from "./components/SpectrumChart";
 import { VisualizerMode, useAudioAnalyzer } from "./hooks/useAudioAnalyzer";
-import { DEFAULT_USD_IDR, formatIdr, parseAmount, rateFromFrequency } from "./lib/exchangeRate";
+import { DEFAULT_USD_IDR, formatIdr, loadBaseRate, parseAmount, parseRate, rateFromEnergy, saveBaseRate } from "./lib/exchangeRate";
 
 const MODES: VisualizerMode[] = ["BASS", "MID", "FULL", "WAVE", "MAKS"];
 const SITE_URL = "https://andikapramudya-project.github.io/Spectrum-IDR/";
@@ -36,8 +36,10 @@ export default function App() {
   const [mode, setMode] = useState<VisualizerMode>("FULL");
   const [invert, setInvert] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [dominantHz, setDominantHz] = useState(0);
+  const [energy, setEnergy] = useState(0);
   const [amount, setAmount] = useState("1");
+  const [baseRate, setBaseRate] = useState(loadBaseRate);
+  const [idrDraft, setIdrDraft] = useState<string | null>(null);
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [toast, setToast] = useState("");
   const [status, setStatus] = useState<Status>({
@@ -46,7 +48,7 @@ export default function App() {
   });
 
   const now = useClock();
-  const rate = isPlaying ? rateFromFrequency(dominantHz) : DEFAULT_USD_IDR;
+  const rate = isPlaying ? rateFromEnergy(baseRate, energy) : baseRate;
   const rateText = formatIdr(rate);
   const converted = useMemo(() => formatIdr(parseAmount(amount) * rate), [amount, rate]);
 
@@ -102,6 +104,25 @@ export default function App() {
     else audio.pause();
   };
 
+  const updateBaseRate = (value: number) => {
+    setBaseRate(value);
+    saveBaseRate(value);
+  };
+
+  const handleIdrChange = (text: string) => {
+    const cleaned = text.replace(/[^0-9.,]/g, "");
+    setIdrDraft(cleaned);
+    const typed = parseRate(cleaned);
+    const usd = parseAmount(amount);
+    // Nilai yang diketik adalah hasil untuk jumlah USD saat ini, jadi kurs dasar = nilai / jumlah USD.
+    if (typed !== null && usd > 0) updateBaseRate(typed / usd);
+  };
+
+  const resetRate = () => {
+    updateBaseRate(DEFAULT_USD_IDR);
+    setIdrDraft(null);
+  };
+
   const share = async () => {
     const data = { title: "Spectrum-IDR", text: "Visualisasi spektrum audio bergaya kurs USD/IDR", url: SITE_URL };
     try {
@@ -143,7 +164,7 @@ export default function App() {
         </h1>
 
         <p className="meta">
-          {dateFormatter.format(now)}, {timeFormatter.format(now)} UTC<span className="dot">·</span>Kurs default
+          {dateFormatter.format(now)}, {timeFormatter.format(now)} UTC<span className="dot">·</span>Dari Morningstar
           <span className="dot">·</span>
           <button type="button" className="link-btn" onClick={() => setShowDisclaimer((v) => !v)} aria-expanded={showDisclaimer}>
             Pernyataan penyangkalan
@@ -151,8 +172,10 @@ export default function App() {
         </p>
         {showDisclaimer && (
           <p className="disclaimer">
-            Kurs default 1 USD = {formatIdr(DEFAULT_USD_IDR)} IDR (10 Des 2026). Saat audio diputar, angka bergerak
-            mengikuti frekuensi dominan sebagai efek visual, bukan kurs pasar.
+            Tampilan ini hanya demo visual. Kurs dasar default 1 USD = {formatIdr(DEFAULT_USD_IDR)} IDR (10 Des 2026) diisi
+            manual, bukan data pasar langsung. Ketik angka di kolom Rupiah (atau buka dengan ?rate=18400,25) untuk
+            menyesuaikannya dengan kondisi terkini. Saat audio diputar, angkanya naik mengikuti energi lagu, terutama bass,
+            sebagai efek visual.
           </p>
         )}
 
@@ -178,7 +201,7 @@ export default function App() {
           invert={invert}
           liveValue={rateText}
           liveCaption={title || "Rupiah Indonesia"}
-          onDominantChange={setDominantHz}
+          onEnergyChange={setEnergy}
         />
 
         <div className="converter">
@@ -194,12 +217,25 @@ export default function App() {
             <div className="conv-select">Dolar Amerika Serikat</div>
           </div>
           <div className="conv-row">
-            <output className="conv-num" aria-label="Hasil dalam Rupiah">
-              {converted}
-            </output>
+            <input
+              className="conv-num"
+              type="text"
+              inputMode="decimal"
+              value={idrDraft ?? converted}
+              onFocus={() => setIdrDraft(converted)}
+              onChange={(e) => handleIdrChange(e.target.value)}
+              onBlur={() => setIdrDraft(null)}
+              aria-label="Hasil dalam Rupiah (ketik untuk mengatur kurs)"
+            />
             <div className="conv-select">Rupiah Indonesia</div>
           </div>
         </div>
+
+        {baseRate !== DEFAULT_USD_IDR && (
+          <button type="button" className="reset-link" onClick={resetRate}>
+            Kurs disesuaikan · Atur ulang ke {formatIdr(DEFAULT_USD_IDR)}
+          </button>
+        )}
 
         <a className="analysis-btn" href={DETAIL_URL} target="_blank" rel="noopener noreferrer">
           Analisis USD/IDR <ChevronRight size={22} aria-hidden="true" />
@@ -238,7 +274,7 @@ export default function App() {
         onPlay={() => setIsPlaying(true)}
         onPause={() => {
           setIsPlaying(false);
-          setDominantHz(0);
+          setEnergy(0);
         }}
         onEnded={() => setIsPlaying(false)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
