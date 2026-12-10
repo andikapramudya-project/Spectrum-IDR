@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Share2 } from "lucide-react";
+import { ChevronRight, Plus, Share2 } from "lucide-react";
 import PlaybackBar from "./components/PlaybackBar";
 import SourceDrawer, { Status } from "./components/SourceDrawer";
 import SpectrumChart from "./components/SpectrumChart";
@@ -7,11 +7,12 @@ import { VisualizerMode, useAudioAnalyzer } from "./hooks/useAudioAnalyzer";
 import { DEFAULT_USD_IDR, formatIdr, parseAmount, rateFromFrequency } from "./lib/exchangeRate";
 
 const MODES: VisualizerMode[] = ["BASS", "MID", "FULL", "WAVE", "MAKS"];
-const REPO_URL = "https://github.com/andikapramudya-project/Spectrum-IDR";
+const SITE_URL = "https://andikapramudya-project.github.io/Spectrum-IDR/";
+const FOLLOW_URL = "https://github.com/andikapramudya-project";
 const DETAIL_URL = "https://www.google.com/finance/quote/USD-IDR";
 
-const dateFormatter = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" });
-const timeFormatter = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+const dateFormatter = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" });
+const timeFormatter = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -102,7 +103,7 @@ export default function App() {
   };
 
   const share = async () => {
-    const data = { title: "Spectrum-IDR", text: "Visualisasi spektrum audio bergaya kurs USD/IDR", url: window.location.href };
+    const data = { title: "Spectrum-IDR", text: "Visualisasi spektrum audio bergaya kurs USD/IDR", url: SITE_URL };
     try {
       if (navigator.share) {
         await navigator.share(data);
@@ -119,97 +120,89 @@ export default function App() {
 
   return (
     <main className="shell">
-      <section className="card rate-card">
-        <div className="card-actions">
-          <button type="button" className="icon-btn" onClick={share} aria-label="Bagikan">
-            <Share2 size={20} />
+      <header className="brand">
+        <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width={36} height={36} />
+        <span>Spectrum-IDR</span>
+      </header>
+
+      <section className="card rate-card" aria-label="Kurs USD ke IDR">
+        <div className="card-head">
+          <p className="subtitle">1 Dolar Amerika Serikat sama dengan</p>
+          <div className="card-actions">
+            <button type="button" className="share-btn" onClick={share} aria-label="Bagikan proyek ini">
+              <Share2 size={20} />
+            </button>
+            <a className="follow-btn" href={FOLLOW_URL} target="_blank" rel="noopener noreferrer">
+              <Plus size={20} strokeWidth={2.4} aria-hidden="true" />
+              Ikuti
+            </a>
+          </div>
+        </div>
+        <h1 className="big-value">
+          <span className="big-number">{rateText}</span> <span className="big-unit">Rupiah Indonesia</span>
+        </h1>
+
+        <p className="meta">
+          {dateFormatter.format(now)}, {timeFormatter.format(now)} UTC<span className="dot">·</span>Kurs default
+          <span className="dot">·</span>
+          <button type="button" className="link-btn" onClick={() => setShowDisclaimer((v) => !v)} aria-expanded={showDisclaimer}>
+            Pernyataan penyangkalan
           </button>
-          <a className="pill-btn" href={REPO_URL} target="_blank" rel="noopener noreferrer">
-            Ikuti
-          </a>
+        </p>
+        {showDisclaimer && (
+          <p className="disclaimer">
+            Kurs default 1 USD = {formatIdr(DEFAULT_USD_IDR)} IDR (10 Des 2026). Saat audio diputar, angka bergerak
+            mengikuti frekuensi dominan sebagai efek visual, bukan kurs pasar.
+          </p>
+        )}
+
+        <div className="tabs" role="tablist" aria-label="Mode visualisasi">
+          {MODES.map((item) => (
+            <button
+              key={item}
+              type="button"
+              role="tab"
+              aria-selected={mode === item}
+              className={`tab${mode === item ? " is-active" : ""}`}
+              onClick={() => setMode(item)}
+            >
+              {item}
+            </button>
+          ))}
         </div>
 
-        <div className="card-grid">
-          <div className="card-left">
-            <p className="subtitle">1 Dolar Amerika Serikat sama dengan</p>
-            <h1 className="big-value">
-              <span className="big-number">{rateText}</span> Rupiah Indonesia
-            </h1>
-            <p className="meta">
-              <span>{dateFormatter.format(now)}</span>
-              <span className="dot">·</span>
-              <span>{timeFormatter.format(now)}</span>
-              <span className="dot">·</span>
-              <span>Kurs default</span>
-              <span className="dot">·</span>
-              <button type="button" className="link-btn" onClick={() => setShowDisclaimer((v) => !v)} aria-expanded={showDisclaimer}>
-                Penafian
-              </button>
-            </p>
-            {showDisclaimer && (
-              <p className="disclaimer">
-                Kurs default 1 USD = {formatIdr(DEFAULT_USD_IDR)} IDR (10 Des 2026). Saat audio diputar, angka bergerak
-                mengikuti frekuensi dominan sebagai efek visual, bukan kurs pasar.
-              </p>
-            )}
+        <SpectrumChart
+          analyserRef={analyserRef}
+          mode={mode}
+          isPlaying={isPlaying}
+          invert={invert}
+          liveValue={rateText}
+          liveCaption={title || "Rupiah Indonesia"}
+          onDominantChange={setDominantHz}
+        />
 
-            <div className="converter">
-              <div className="conv-row">
-                <input
-                  className="conv-num"
-                  type="text"
-                  inputMode="decimal"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value.replace(/[^0-9.,]/g, ""))}
-                  aria-label="Jumlah Dolar Amerika Serikat"
-                />
-                <div className="conv-select">
-                  <span>Dollar Amerika Serikat</span>
-                  <ChevronDown size={16} aria-hidden="true" />
-                </div>
-              </div>
-              <div className="conv-row">
-                <output className="conv-num" aria-label="Hasil dalam Rupiah">
-                  {converted}
-                </output>
-                <div className="conv-select">
-                  <span>Rupiah Indonesia</span>
-                  <ChevronDown size={16} aria-hidden="true" />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="card-right">
-            <div className="tabs" role="tablist" aria-label="Mode visualisasi">
-              {MODES.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === item}
-                  className={`tab${mode === item ? " is-active" : ""}`}
-                  onClick={() => setMode(item)}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-
-            <SpectrumChart
-              analyserRef={analyserRef}
-              mode={mode}
-              isPlaying={isPlaying}
-              invert={invert}
-              liveValue={rateText}
-              liveCaption={title || "Rupiah Indonesia"}
-              onDominantChange={setDominantHz}
+        <div className="converter">
+          <div className="conv-row">
+            <input
+              className="conv-num"
+              type="text"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.,]/g, ""))}
+              aria-label="Jumlah Dolar Amerika Serikat"
             />
+            <div className="conv-select">Dolar Amerika Serikat</div>
+          </div>
+          <div className="conv-row">
+            <output className="conv-num" aria-label="Hasil dalam Rupiah">
+              {converted}
+            </output>
+            <div className="conv-select">Rupiah Indonesia</div>
           </div>
         </div>
 
-        <a className="detail-link" href={DETAIL_URL} target="_blank" rel="noopener noreferrer">
-          Selengkapnya tentang USD/IDR <ChevronRight size={18} aria-hidden="true" />
+        <a className="analysis-btn" href={DETAIL_URL} target="_blank" rel="noopener noreferrer">
+          Analisis USD/IDR <ChevronRight size={22} aria-hidden="true" />
         </a>
       </section>
 

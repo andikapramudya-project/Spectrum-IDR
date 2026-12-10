@@ -271,21 +271,32 @@ export default function SpectrumChart({
   const xs = xLabels(mode, sampleRate);
   const ys = yLabels(mode, top);
 
+  const xsShown = invert ? [...xs].reverse() : xs;
+  const last = xsShown.length - 1;
+
   return (
     <div className="chart">
-      <div className="chart-live" aria-live="off">
-        <div className="chart-live-value">{liveValue}</div>
-        <div className="chart-live-caption">{liveCaption}</div>
-      </div>
-      <canvas ref={canvasRef} className="chart-canvas" aria-label="Visualisasi spektrum audio" role="img" />
       <div className="chart-y" aria-hidden="true">
         {ys.map((label, i) => (
           <span key={i}>{label}</span>
         ))}
       </div>
+      <div className="chart-plot">
+        <div className="chart-live" aria-live="off">
+          <div className="chart-live-value">{liveValue}</div>
+          <div className="chart-live-caption">{liveCaption}</div>
+        </div>
+        <canvas ref={canvasRef} className="chart-canvas" aria-label="Visualisasi spektrum audio" role="img" />
+      </div>
       <div className="chart-x" aria-hidden="true">
-        {(invert ? [...xs].reverse() : xs).map((label, i) => (
-          <span key={i}>{label}</span>
+        {xsShown.map((label, i) => (
+          <span
+            key={i}
+            className="chart-tick"
+            style={{ left: `${(i / last) * 100}%`, ["--shift" as string]: `${-(i / last) * 100}%` }}
+          >
+            {label}
+          </span>
         ))}
       </div>
     </div>
